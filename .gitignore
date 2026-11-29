@@ -16,6 +16,8 @@ dataset/*.json
 dataset/*.jsonl
 !dataset/demo_pretrain.jsonl
 !dataset/demo_sft.jsonl
+!dataset/demo_pretrain_valid.jsonl
+!dataset/demo_sft_valid.jsonl
 dataset/pretrain_images/*
 dataset/sft_images/*
 dataset/eval_images/*

@@ -1,0 +1,3 @@
+{"text": "A tokenizer converts text into token IDs before the Transformer processes it."}
+{"text": "A KV cache stores earlier key and value tensors so decoding does not recompute the whole prompt."}
+{"text": "MiniMind is a small educational language model for inspecting training and inference step by step."}

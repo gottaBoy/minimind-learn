@@ -1,0 +1,3 @@
+{"conversations": [{"role": "user", "content": "What is a KV cache?"}, {"role": "assistant", "content": "A KV cache keeps earlier attention keys and values so later decoding can reuse them."}]}
+{"conversations": [{"role": "user", "content": "Explain validation loss in one sentence."}, {"role": "assistant", "content": "Validation loss measures how well a model predicts examples that were not used for its parameter updates."}]}
+{"conversations": [{"role": "user", "content": "训练和推理有什么区别？"}, {"role": "assistant", "content": "训练会计算损失并更新参数，推理只使用固定参数生成结果。"}]}

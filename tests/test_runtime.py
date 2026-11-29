@@ -14,8 +14,11 @@ from torch.utils.data import DataLoader, TensorDataset
 from transformers import AutoTokenizer
 
 from model.model_minimind import MiniMindConfig, MiniMindForCausalLM
-from scripts.evaluate_model import evaluate_loss, load_model
+from scripts.evaluate_model import (
+    DEFAULT_DATA_PATHS, build_dataset, evaluate_loss, load_model,
+)
 from scripts.benchmark_inference import run_generation
+from scripts.check_deployment_env import build_report
 from model.model_lora import apply_lora
 from trainer.train_utils import (
     PROJECT_ROOT, SkipBatchSampler, autocast_context, grad_scaler, project_path,
@@ -129,6 +132,29 @@ class GenerationTests(unittest.TestCase):
 
 
 class TrainingTests(unittest.TestCase):
+    def test_deployment_environment_report_has_readiness_gates(self):
+        report = build_report([])
+        self.assertIn("commands", report)
+        self.assertIn("python_packages", report)
+        self.assertIn("cuda", report)
+        self.assertEqual(
+            set(report["readiness"]),
+            {"gguf_local", "vllm_single_gpu", "tensorrt_llm"},
+        )
+
+    def test_builtin_validation_sets_are_independent_and_evaluable(self):
+        tokenizer = AutoTokenizer.from_pretrained(PROJECT_ROOT / "model")
+        for task, dataset_type in (("pretrain", "pretrain"), ("sft", "sft")):
+            validation_path = PROJECT_ROOT / DEFAULT_DATA_PATHS[task]["validation"]
+            demo_path = PROJECT_ROOT / DEFAULT_DATA_PATHS[task]["demo"]
+            self.assertTrue(validation_path.is_file())
+            self.assertNotEqual(validation_path.read_text(), demo_path.read_text())
+            dataset = build_dataset(
+                task, validation_path, tokenizer, max_seq_len=64,
+            )
+            self.assertEqual(len(dataset), 3)
+            self.assertTrue(all(item[2].sum().item() > 0 for item in dataset))
+
     def test_evaluation_checkpoint_roundtrip_reports_masked_loss(self):
         from tempfile import TemporaryDirectory
         from scripts.evaluate_model import checkpoint_path

@@ -19,6 +19,18 @@ from model.model_minimind import MiniMindConfig, MiniMindForCausalLM
 from trainer.train_utils import project_path, setup_seed, torch_load
 
 
+DEFAULT_DATA_PATHS = {
+    "pretrain": {
+        "demo": "dataset/demo_pretrain.jsonl",
+        "validation": "dataset/demo_pretrain_valid.jsonl",
+    },
+    "sft": {
+        "demo": "dataset/demo_sft.jsonl",
+        "validation": "dataset/demo_sft_valid.jsonl",
+    },
+}
+
+
 def checkpoint_path(save_dir, weight, hidden_size, use_moe=False):
     suffix = "_moe" if use_moe else ""
     return Path(project_path(save_dir)) / f"{weight}_{hidden_size}{suffix}.pth"
@@ -142,7 +154,17 @@ def main(argv=None):
     parser.add_argument("--weight", action="append",
                         help="checkpoint prefix; repeat to compare several")
     parser.add_argument("--task", choices=["pretrain", "sft"], default="sft")
-    parser.add_argument("--data_path", default=None)
+    parser.add_argument(
+        "--data_path",
+        default=None,
+        help="custom evaluation JSONL; overrides --split",
+    )
+    parser.add_argument(
+        "--split",
+        choices=["validation", "demo"],
+        default="validation",
+        help="built-in evaluation set when --data_path is omitted",
+    )
     parser.add_argument("--hidden_size", type=int, default=128)
     parser.add_argument("--num_hidden_layers", type=int, default=2)
     parser.add_argument("--use_moe", action="store_true")
@@ -163,10 +185,8 @@ def main(argv=None):
     torch.set_num_threads(2)
     setup_seed(2026)
     tokenizer = AutoTokenizer.from_pretrained(ROOT / "model")
-    data_path = args.data_path or (
-        "dataset/demo_sft.jsonl" if args.task == "sft"
-        else "dataset/demo_pretrain.jsonl"
-    )
+    data_path = args.data_path or DEFAULT_DATA_PATHS[args.task][args.split]
+    split = "custom" if args.data_path else args.split
     max_seq_len = args.max_seq_len or (128 if args.task == "sft" else 64)
     dataset = build_dataset(
         args.task,
@@ -182,7 +202,9 @@ def main(argv=None):
     ]
     result = {
         "task": args.task,
+        "split": split,
         "data_path": str(project_path(data_path)),
+        "examples": len(dataset),
         "max_seq_len": max_seq_len,
         "model": {
             "hidden_size": args.hidden_size,
