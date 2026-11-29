@@ -15,6 +15,7 @@ from transformers import AutoTokenizer
 
 from model.model_minimind import MiniMindConfig, MiniMindForCausalLM
 from scripts.evaluate_model import evaluate_loss, load_model
+from scripts.benchmark_inference import run_generation
 from model.model_lora import apply_lora
 from trainer.train_utils import (
     PROJECT_ROOT, SkipBatchSampler, autocast_context, grad_scaler, project_path,
@@ -102,6 +103,29 @@ class GenerationTests(unittest.TestCase):
         first = model(torch.tensor([[3, 4, 5]]))
         model(torch.tensor([[3]]))
         self.assertEqual(first.logits.shape, (1, 3, 64))
+
+    def test_benchmark_generation_reports_cache_metrics(self):
+        model = tiny_model().eval()
+        tokens = torch.tensor([[3, 4, 5, 6]])
+        mask = torch.ones_like(tokens)
+        with torch.inference_mode():
+            cached = run_generation(
+                model, tokens, mask, max_new_tokens=3,
+                use_cache=True, device="cpu",
+            )
+            uncached = run_generation(
+                model, tokens, mask, max_new_tokens=3,
+                use_cache=False, device="cpu",
+            )
+        torch.testing.assert_close(
+            cached["output_ids"], uncached["output_ids"],
+            atol=0, rtol=0,
+        )
+        for report in (cached, uncached):
+            self.assertEqual(report["generated_tokens"], 3)
+            self.assertGreaterEqual(report["prefill_ms"], 0)
+            self.assertGreaterEqual(report["decode_ms"], 0)
+            self.assertGreater(report["tokens_per_second"], 0)
 
 
 class TrainingTests(unittest.TestCase):
