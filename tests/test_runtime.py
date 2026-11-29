@@ -14,6 +14,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from transformers import AutoTokenizer
 
 from model.model_minimind import MiniMindConfig, MiniMindForCausalLM
+from scripts.evaluate_model import evaluate_loss, load_model
 from model.model_lora import apply_lora
 from trainer.train_utils import (
     PROJECT_ROOT, SkipBatchSampler, autocast_context, grad_scaler, project_path,
@@ -104,6 +105,31 @@ class GenerationTests(unittest.TestCase):
 
 
 class TrainingTests(unittest.TestCase):
+    def test_evaluation_checkpoint_roundtrip_reports_masked_loss(self):
+        from tempfile import TemporaryDirectory
+        from scripts.evaluate_model import checkpoint_path
+
+        model = MiniMindForCausalLM(MiniMindConfig(
+            hidden_size=32, num_hidden_layers=2,
+        )).eval()
+        dataset = TensorDataset(
+            torch.tensor([[3, 4, 5]]),
+            torch.tensor([[4, 5, 6]]),
+            torch.tensor([[1, 1, 1]]),
+        )
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "eval_32.pth"
+            torch.save({name: value.half() for name, value in model.state_dict().items()}, path)
+            self.assertEqual(checkpoint_path(directory, "eval", 32), path)
+            restored = load_model(path, hidden_size=32, num_hidden_layers=2,
+                                   use_moe=False, device="cpu")
+            report = evaluate_loss(restored, dataset, batch_size=1,
+                                   max_batches=0, device="cpu")
+            self.assertEqual(report["batches"], 1)
+            self.assertEqual(report["supervised_tokens"], 3)
+            self.assertTrue(torch.isfinite(torch.tensor(report["masked_loss"])))
+            self.assertGreater(report["perplexity"], 1)
+
     def test_accumulation_and_final_checkpoint(self):
         for module_name in ["train_pretrain", "train_full_sft", "train_lora"]:
             with self.subTest(module=module_name), tempfile.TemporaryDirectory() as directory:
