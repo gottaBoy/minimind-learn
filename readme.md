@@ -34,6 +34,8 @@ SFT、LoRA、PPO、DPO、GRPO、MoE 与蒸馏各自优化什么，见 [训练方
 
 推理部署阶段可继续阅读 [GGUF、Llama 3 与 vLLM 部署](doc/14.GGUF与Llama3-vLLM部署.md)：本地使用 llama.cpp/GGUF，云端使用 Transformers/vLLM，并结合兄弟项目 [gottaBoy/minimind](https://github.com/gottaBoy/minimind) 的模型转换与 API 服务路线。
 
+完成原理和基础部署后，按 [模型工程化与 TensorRT 路线](doc/15.模型工程化与TensorRT路线.md) 进入评估、benchmark、vLLM 集群、TensorRT-LLM、监控和回滚。当前仓库已完成教学闭环，TensorRT-LLM 与云端集群仍需按该路线单独实测。
+
 如果目标是先在一天内跑通代码，请先看 [一天跑通教程 →](doc/0.一天跑通.md)。它使用当前 ARM64/CUDA 环境和仓库自带的最小数据完成 smoke test、预训练和推理，再回到下面的章节扩展数据和训练阶段。
 
 开始读源码时，按 [逐步调试教程](doc/0.逐步调试.md) 跟踪一个 batch；每步配有学习目标、直观比喻、原理图解和验收练习，配套脚本展示数据、前向、梯度和参数更新，也提供 VS Code 调试配置。
